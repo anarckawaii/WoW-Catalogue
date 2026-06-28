@@ -1,0 +1,15 @@
+{
+  "name": "Ledger — Book Cataloguer",
+  "short_name": "Ledger",
+  "description": "Scan book barcodes, auto-fetch bibliographic data and covers, auto-categorize, and export your catalogue to Excel.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#FAF7F0",
+  "theme_color": "#3F5D4E",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

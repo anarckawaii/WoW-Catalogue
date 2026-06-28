@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#3F5D4E">
+<title>Ledger — Book Cataloguer</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+<style>
+/* ============ DESIGN TOKENS ============ */
+:root{
+  --paper:      #FAF7F0;
+  --paper-dim:  #F2EDE2;
+  --ink:        #1F2421;
+  --ink-soft:   #5C5F58;
+  --green:      #3F5D4E;
+  --green-dim:  #E7EEE9;
+  --red:        #A13D3D;
+  --red-dim:    #F4E5E3;
+  --hairline:   #D8D2C4;
+  --gold:       #B8924A;
+  --shadow:     0 1px 3px rgba(31,36,33,0.08), 0 1px 2px rgba(31,36,33,0.06);
+  --shadow-lg:  0 8px 24px rgba(31,36,33,0.14);
+  --radius:     3px;
+  --serif: 'Source Serif 4', Georgia, serif;
+  --sans:  'Inter', -apple-system, system-ui, sans-serif;
+  --mono:  'JetBrains Mono', 'Courier New', monospace;
+}
+
+[data-theme="dark"]{
+  --paper:      #1B1E1B;
+  --paper-dim:  #151715;
+  --ink:        #ECE8DC;
+  --ink-soft:   #A6A89E;
+  --green:      #6FA086;
+  --green-dim:  #1F2922;
+  --red:        #D77B72;
+  --red-dim:    #2E1E1C;
+  --hairline:   #34372F;
+  --gold:       #D4AC5F;
+  --shadow:     0 1px 3px rgba(0,0,0,0.4);
+  --shadow-lg:  0 8px 24px rgba(0,0,0,0.5);
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+html,body{height:100%;}
+body{
+  font-family: var(--sans);
+  background: var(--paper-dim);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+}
+button{font-family:inherit; cursor:pointer;}
+input,select,textarea{font-family:inherit;}
+::selection{background: var(--gold); color: var(--paper);}
+
+/* ============ LAYOUT SHELL ============ */
+#app{
+  max-width: 720px;
+  margin: 0 auto;
+  min-height: 100vh;
+  background: var(--paper);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+/* ============ HEADER ============ */
+.top-bar{
+  position: sticky; top:0; z-index:30;
+  background: var(--paper);
+  border-bottom: 1px solid var(--hairline);
+  padding: 14px 18px 12px;
+  display:flex; align-items:baseline; justify-content:space-between;
+  gap: 10px;
+}
+.brand{
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 22px;
+  letter-spacing: 0.2px;
+  display:flex; align-items:baseline; gap:8px;
+}
+.brand .mark{
+  font-size: 13px;
+  font-family: var(--mono);
+  color: var(--gold);
+  letter-spacing: 1px;
+  font-weight:500;
+}
+.top-actions{display:flex; gap:6px;}
+.icon-btn{
+  width:36px; height:36px;
+  display:flex; align-items:center; justify-content:center;
+  background:none; border:1px solid var(--hairline);
+  border-radius: var(--radius);
+  color: var(--ink-soft);
+  transition: border-color .15s, color .15s, background .15s;
+}
+.icon-btn:hover{ border-color: var(--green); color: var(--green); }
+.icon-btn svg{width:18px; height:18px;}
+
+/* ============ SCANNER PANEL ============ */
+.scan-panel{
+  margin: 16px 18px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--ink);
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4/3;
+  display:flex; align-items:center; justify-content:center;
+}
+.scan-panel.collapsed{ display:none; }
+#camera-video{
+  width:100%; height:100%; object-fit:cover;
+  position:absolute; inset:0;
+}
+.scan-frame{
+  position:relative; z-index:5;
+  width: 78%; height: 42%;
+  border: none;
+  pointer-events:none;
+}
+.scan-frame::before, .scan-frame::after,
+.scan-frame .c2, .scan-frame .c3{
+  content:''; position:absolute; width:26px; height:26px;
+  border-color: var(--gold);
+  border-style: solid; border-width:0;
+}
+.scan-frame::before{ top:0; left:0; border-top-width:3px; border-left-width:3px; }
+.scan-frame::after{ top:0; right:0; border-top-width:3px; border-right-width:3px; }
+.scan-frame .c2{ bottom:0; left:0; border-bottom-width:3px; border-left-width:3px; }
+.scan-frame .c3{ bottom:0; right:0; border-bottom-width:3px; border-right-width:3px; }
+.scan-line{
+  position:absolute; left:11%; right:11%; height:2px;
+  background: var(--gold);
+  box-shadow: 0 0 8px var(--gold);
+  top: 29%;
+  animation: sweep 2.2s ease-in-out infinite;
+  z-index:6;
+}
+@keyframes sweep{
+  0%,100%{ top:29%; opacity:.9; }
+  50%{ top:71%; opacity:.5; }
+}
+.scan-placeholder{
+  color: #9a9a92; text-align:center; padding:20px;
+  font-size:14px; z-index:2;
+}
+.scan-placeholder svg{ width:40px; height:40px; margin-bottom:10px; opacity:.6; }
+.scan-status{
+  position:absolute; bottom:10px; left:10px; right:10px;
+  z-index:7;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--paper);
+  background: rgba(31,36,33,0.55);
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  text-align:center;
+  letter-spacing:.3px;
+  backdrop-filter: blur(2px);
+}
+
+.scan-controls{
+  display:flex; gap:10px;
+  margin: 10px 18px 0;
+}
+.btn{
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 16px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  flex:1;
+  transition: transform .08s, background .15s, border-color .15s;
+  letter-spacing: .1px;
+}
+.btn svg{width:16px; height:16px; flex-shrink:0;}
+.btn:active{ transform: scale(0.97); }
+.btn-primary{ background: var(--green); color: var(--paper); }
+.btn-primary:hover{ background: #354f43; }
+.btn-ghost{ background: none; color: var(--ink); border-color: var(--hairline); }
+.btn-ghost:hover{ border-color: var(--green); color: var(--green); }
+.btn-danger-ghost{ background:none; color: var(--red); border-color: var(--hairline); }
+.btn-danger-ghost:hover{ border-color: var(--red); }
+.btn[disabled]{ opacity:.5; pointer-events:none; }
+
+.manual-row{
+  display:flex; gap:8px; margin: 10px 18px 0;
+}
+.manual-row input{
+  flex:1;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: 11px 12px;
+  font-size: 14px;
+  font-family: var(--mono);
+  background: var(--paper);
+  color: var(--ink);
+}
+.manual-row input:focus{ outline:none; border-color:var(--green); }
+
+/* ============ LOOKUP STATUS TOAST ============ */
+.toast{
+  position: fixed; left:50%; bottom: 18px;
+  transform: translateX(-50%) translateY(10px);
+  background: var(--ink); color: var(--paper);
+  padding: 11px 18px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  box-shadow: var(--shadow-lg);
+  z-index: 100;
+  opacity:0; pointer-events:none;
+  transition: opacity .25s, transform .25s;
+  max-width: 90%;
+  text-align:center;
+}
+.toast.show{ opacity:1; transform: translateX(-50%) translateY(0); pointer-events:auto;}
+.toast.error{ background: var(--red); }
+.toast.success{ background: var(--green); }
+
+/* ============ SECTION HEADER / VIEW TOGGLE ============ */
+.section-bar{
+  display:flex; align-items:center; justify-content:space-between;
+  margin: 22px 18px 10px;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.section-title{
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+  display:flex; align-items:center; gap:8px;
+}
+.count-pill{
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-soft);
+  background: var(--paper-dim);
+  border: 1px solid var(--hairline);
+  padding: 2px 7px;
+  border-radius: 20px;
+}
+.view-toggle{
+  display:flex; border:1px solid var(--hairline); border-radius: var(--radius); overflow:hidden;
+}
+.view-toggle button{
+  background:none; border:none; padding: 6px 12px; font-size:12px; font-weight:600;
+  color: var(--ink-soft);
+}
+.view-toggle button.active{ background: var(--green); color: var(--paper); }
+
+.search-row{
+  display:flex; gap:8px; margin: 0 18px 14px;
+}
+.search-row input{
+  flex:1; border:1px solid var(--hairline); border-radius:var(--radius);
+  padding: 9px 12px; font-size:13px; background:var(--paper); color:var(--ink);
+}
+.search-row input:focus{ outline:none; border-color: var(--green); }
+.search-row select{
+  border:1px solid var(--hairline); border-radius:var(--radius);
+  padding: 9px 10px; font-size:13px; background:var(--paper); color:var(--ink);
+}
+
+/* ============ EMPTY STATE ============ */
+.empty-state{
+  margin: 30px 18px; padding: 30px 20px;
+  border: 1px dashed var(--hairline); border-radius: var(--radius);
+  text-align:center; color: var(--ink-soft);
+}
+.empty-state svg{ width:34px; height:34px; opacity:.4; margin-bottom:10px; }
+.empty-state p{ font-size:13px; line-height:1.5; }
+.empty-state strong{ display:block; color:var(--ink); font-family:var(--serif); font-size:16px; margin-bottom:4px; }
+
+/* ============ BOOK LIST ============ */
+.book-list{ padding: 0 18px 18px; flex:1; }
+.category-group{ margin-bottom: 18px; }
+.category-label{
+  font-family: var(--mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--green);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 8px;
+  display:flex; justify-content:space-between;
+}
+
+.book-card{
+  display:flex; gap:12px;
+  padding: 11px;
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  margin-bottom: 9px;
+  position: relative;
+  animation: stamp-in .32s cubic-bezier(.2,.8,.3,1.1);
+  transform-origin: top left;
+}
+@keyframes stamp-in{
+  0%{ opacity:0; transform: scale(1.06) rotate(-1.2deg) translateY(-4px); }
+  60%{ opacity:1; transform: scale(0.995) rotate(0.2deg); }
+  100%{ opacity:1; transform: scale(1) rotate(0); }
+}
+.book-card.new-add::after{
+  content:'CATALOGUED';
+  position:absolute; top:6px; right:8px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  padding: 1px 5px;
+  border-radius: 2px;
+  transform: rotate(-6deg);
+  opacity: 0;
+  animation: stamp-fade 2.4s ease-out forwards;
+}
+@keyframes stamp-fade{
+  0%{ opacity:0; transform: rotate(-6deg) scale(1.4); }
+  15%{ opacity:1; transform: rotate(-6deg) scale(1); }
+  75%{ opacity:1; }
+  100%{ opacity:0; }
+}
+
+.book-cover-frame{
+  width: 56px; height: 84px;
+  flex-shrink:0;
+  background: var(--paper-dim);
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  overflow:hidden;
+  position:relative;
+  display:flex; align-items:center; justify-content:center;
+}
+.book-cover-frame img{ width:100%; height:100%; object-fit:cover; }
+.book-cover-frame.no-cover svg{ width:22px; height:22px; opacity:.3; }
+
+.book-info{ flex:1; min-width:0; }
+.book-title{
+  font-family: var(--serif); font-weight:600; font-size: 14.5px;
+  line-height:1.25; margin-bottom:2px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+.book-author{ font-size:12.5px; color: var(--ink-soft); margin-bottom:5px; }
+.book-meta-row{
+  display:flex; flex-wrap:wrap; gap:5px; margin-bottom: 6px;
+}
+.tag{
+  font-family: var(--mono); font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--paper-dim);
+  color: var(--ink-soft);
+  border: 1px solid var(--hairline);
+}
+.tag.cat-tag{
+  background: var(--green-dim); color: var(--green); border-color: transparent;
+  cursor:pointer;
+}
+.book-card-actions{
+  display:flex; gap:6px; margin-top:4px;
+}
+.mini-btn{
+  font-size: 11px; font-weight:600;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border:1px solid var(--hairline);
+  background:none;
+  color: var(--ink-soft);
+}
+.mini-btn:hover{ color: var(--green); border-color: var(--green); }
+.mini-btn.danger:hover{ color: var(--red); border-color: var(--red); }
+
+/* ============ BOTTOM ACTION BAR ============ */
+.bottom-bar{
+  position: sticky; bottom:0; z-index:30;
+  background: var(--paper);
+  border-top: 1px solid var(--hairline);
+  padding: 12px 18px;
+  display:flex; gap:10px;
+}
+
+/* ============ MODAL / SHEET ============ */
+.sheet-overlay{
+  position: fixed; inset:0; background: rgba(31,36,33,0.4);
+  z-index: 200; display:none;
+  align-items:flex-end; justify-content:center;
+}
+.sheet-overlay.show{ display:flex; }
+.sheet{
+  background: var(--paper);
+  width:100%; max-width: 720px;
+  border-radius: 14px 14px 0 0;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 18px 18px calc(18px + env(safe-area-inset-bottom));
+  animation: sheet-up .25s ease-out;
+}
+@keyframes sheet-up{ from{ transform: translateY(100%); } to{ transform: translateY(0); } }
+.sheet-handle{
+  width:36px; height:4px; background:var(--hairline); border-radius:2px;
+  margin: 0 auto 14px;
+}
+.sheet h2{
+  font-family: var(--serif); font-size:19px; margin-bottom: 14px;
+  display:flex; justify-content:space-between; align-items:center;
+}
+.sheet h2 button{ background:none; border:none; color:var(--ink-soft); font-size:20px; line-height:1; }
+
+.field-group{ margin-bottom: 14px; }
+.field-group label{
+  display:block; font-size:11px; font-weight:600; text-transform:uppercase;
+  letter-spacing:.6px; color: var(--ink-soft); margin-bottom: 5px;
+}
+.field-group input, .field-group select, .field-group textarea{
+  width:100%; border:1px solid var(--hairline); border-radius:var(--radius);
+  padding:10px 11px; font-size:14px; background:var(--paper); color:var(--ink);
+}
+.field-group input:focus, .field-group select:focus, .field-group textarea:focus{
+  outline:none; border-color:var(--green);
+}
+.field-group textarea{ resize:vertical; min-height:60px; }
+.field-row-2{ display:grid; grid-template-columns: 1fr 1fr; gap:10px; }
+
+.cover-edit-row{ display:flex; gap:14px; align-items:flex-start; margin-bottom: 16px; }
+.cover-edit-row .book-cover-frame{ width:70px; height:104px; }
+
+/* ============ SETTINGS SHEET SPECIFIC ============ */
+.settings-section{ margin-bottom: 20px; }
+.settings-section h3{
+  font-size:12px; text-transform:uppercase; letter-spacing:.6px;
+  color: var(--ink-soft); margin-bottom:10px; font-weight:700;
+}
+.theme-swatches{ display:flex; gap:10px; }
+.swatch{
+  width:44px; height:44px; border-radius:50%; border:2px solid var(--hairline);
+  display:flex; align-items:center; justify-content:center;
+  position:relative;
+}
+.swatch.active{ border-color: var(--green); }
+.swatch.active::after{
+  content:'✓'; color:var(--green); font-weight:bold; font-size:16px;
+  position:absolute;
+}
+.swatch[data-theme-opt="light"]{ background: #FAF7F0; }
+.swatch[data-theme-opt="dark"]{ background: #1B1E1B; }
+.swatch[data-theme-opt="sepia"]{ background: #EFE3C8; }
+
+.col-checklist{ display:flex; flex-direction:column; gap:8px; }
+.col-check-item{
+  display:flex; align-items:center; gap:10px;
+  padding: 9px 10px; border:1px solid var(--hairline); border-radius:var(--radius);
+  font-size:13px;
+}
+.col-check-item input{ width:16px; height:16px; accent-color: var(--green); }
+.col-check-item.drag-handle{ cursor:grab; }
+.col-check-item .drag-dots{ color: var(--ink-soft); opacity:.5; font-size:14px; letter-spacing:-1px; }
+
+.rule-row{
+  display:flex; gap:6px; margin-bottom:8px; align-items:center;
+}
+.rule-row input{ flex:1; border:1px solid var(--hairline); border-radius:var(--radius); padding:8px 9px; font-size:12.5px; }
+.rule-row select{ border:1px solid var(--hairline); border-radius:var(--radius); padding:8px 7px; font-size:12.5px; }
+.rule-row button{ background:none; border:none; color:var(--red); font-size:16px; padding:4px; }
+.add-rule-btn{
+  font-size:12.5px; font-weight:600; color:var(--green); background:none; border:1px dashed var(--hairline);
+  border-radius:var(--radius); padding:8px; width:100%; margin-top:4px;
+}
+
+footer.credit{
+  text-align:center; padding: 14px; font-size:11px; color:var(--ink-soft);
+}
+.hidden{ display:none !important; }
+
+@media (min-width: 480px){
+  .scan-controls{ flex-wrap: nowrap; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ===== TOP BAR ===== -->
+  <header class="top-bar">
+    <div class="brand">Ledger <span class="mark" id="bookCountMark">0 vols.</span></div>
+    <div class="top-actions">
+      <button class="icon-btn" id="openSettingsBtn" title="Customize">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== SCANNER PANEL ===== -->
+  <div class="scan-panel" id="scanPanel">
+    <video id="camera-video" playsinline muted class="hidden"></video>
+    <div class="scan-placeholder" id="scanPlaceholder">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 6v12M11 6v12M3 10h4M3 14h4M21 10h-4M21 14h-4"/></svg>
+      <div>Tap "Scan barcode" to find a book by its ISBN</div>
+    </div>
+    <div class="scan-frame hidden" id="scanFrame"><span class="c2"></span><span class="c3"></span></div>
+    <div class="scan-line hidden" id="scanLine"></div>
+    <div class="scan-status hidden" id="scanStatus">Looking up ISBN…</div>
+  </div>
+
+  <div class="scan-controls">
+    <button class="btn btn-primary" id="startScanBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="1"/><path d="M7 6v12M11 6v12M17 6v12"/></svg>
+      Scan barcode
+    </button>
+    <button class="btn btn-ghost hidden" id="stopScanBtn">Cancel</button>
+  </div>
+  <div class="manual-row">
+    <input type="text" id="manualIsbn" placeholder="…or type ISBN manually" inputmode="numeric" />
+    <button class="btn btn-ghost" style="flex:0 0 auto; padding:11px 14px;" id="manualLookupBtn">Add</button>
+  </div>
+
+  <!-- ===== LIBRARY SECTION ===== -->
+  <div class="section-bar">
+    <div class="section-title">Catalogue <span class="count-pill" id="countPill">0</span></div>
+    <div class="view-toggle">
+      <button id="viewFlatBtn" class="active">Flat</button>
+      <button id="viewGroupBtn">By category</button>
+    </div>
+  </div>
+  <div class="search-row">
+    <input type="text" id="searchInput" placeholder="Search title, author, ISBN…" />
+    <select id="categoryFilter"><option value="">All categories</option></select>
+  </div>
+
+  <div class="book-list" id="bookList">
+    <div class="empty-state" id="emptyState">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <strong>Your shelf is empty</strong>
+      <p>Scan a barcode or type an ISBN above. Books are looked up, covered, categorized, and added here automatically.</p>
+    </div>
+  </div>
+
+  <!-- ===== BOTTOM ACTION BAR ===== -->
+  <div class="bottom-bar">
+    <button class="btn btn-ghost" id="exportBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Export .xlsx
+    </button>
+    <button class="btn btn-ghost" id="shareBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg>
+      Share
+    </button>
+  </div>
+
+  <footer class="credit">Ledger — works offline, your data stays on this device.</footer>
+</div>
+
+<!-- ===== EDIT BOOK SHEET ===== -->
+<div class="sheet-overlay" id="editOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>Edit entry <button id="closeEditBtn">✕</button></h2>
+    <div class="cover-edit-row">
+      <div class="book-cover-frame no-cover" id="editCoverFrame">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      </div>
+      <div class="field-group" style="flex:1; margin-bottom:0;">
+        <label>Cover image URL</label>
+        <input type="text" id="editCoverUrl" placeholder="https://…" />
+      </div>
+    </div>
+
+    <div class="field-row-2">
+      <div class="field-group"><label>Title</label><input type="text" id="editTitle"></div>
+      <div class="field-group"><label>Author</label><input type="text" id="editAuthor"></div>
+    </div>
+    <div class="field-row-2">
+      <div class="field-group"><label>ISBN</label><input type="text" id="editIsbn"></div>
+      <div class="field-group"><label>Category</label>
+        <select id="editCategory"></select>
+      </div>
+    </div>
+    <div class="field-row-2">
+      <div class="field-group"><label>Publisher</label><input type="text" id="editPublisher"></div>
+      <div class="field-group"><label>Year</label><input type="text" id="editYear"></div>
+    </div>
+    <div class="field-row-2">
+      <div class="field-group"><label>Edition</label><input type="text" id="editEdition"></div>
+      <div class="field-group"><label>Series</label><input type="text" id="editSeries"></div>
+    </div>
+    <div class="field-row-2">
+      <div class="field-group"><label>Pages</label><input type="text" id="editPages"></div>
+      <div class="field-group"><label>Language</label><input type="text" id="editLanguage"></div>
+    </div>
+    <div class="field-row-2">
+      <div class="field-group"><label>Shelf / location</label><input type="text" id="editLocation" placeholder="e.g. Shelf B, box 3"></div>
+      <div class="field-group"><label>Condition</label>
+        <select id="editCondition">
+          <option value="">—</option>
+          <option>New</option><option>Like New</option><option>Good</option><option>Fair</option><option>Worn</option>
+        </select>
+      </div>
+    </div>
+    <div class="field-group"><label>Notes</label><textarea id="editNotes" placeholder="Lent to, gift from, signed copy, etc."></textarea></div>
+    <div class="field-group"><label>Date added</label><input type="date" id="editDateAdded"></div>
+
+    <div style="display:flex; gap:10px; margin-top:6px;">
+      <button class="btn btn-danger-ghost" id="deleteEntryBtn">Delete</button>
+      <button class="btn btn-primary" id="saveEntryBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== SETTINGS SHEET ===== -->
+<div class="sheet-overlay" id="settingsOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <h2>Customize <button id="closeSettingsBtn">✕</button></h2>
+
+    <div class="settings-section">
+      <h3>Appearance</h3>
+      <div class="theme-swatches">
+        <button class="swatch" data-theme-opt="light" title="Light"></button>
+        <button class="swatch" data-theme-opt="dark" title="Dark"></button>
+        <button class="swatch" data-theme-opt="sepia" title="Sepia"></button>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Bibliographic source</h3>
+      <div class="field-group" style="margin-bottom:8px;">
+        <select id="sourcePreference">
+          <option value="auto">Try Open Library, then Google Books</option>
+          <option value="openlibrary">Open Library only</option>
+          <option value="googlebooks">Google Books only</option>
+          <option value="google-first">Try Google Books, then Open Library</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Columns to export &amp; show</h3>
+      <div class="col-checklist" id="columnChecklist"></div>
+    </div>
+
+    <div class="settings-section">
+      <h3>Auto-categorization rules</h3>
+      <p style="font-size:12px; color:var(--ink-soft); margin-bottom:10px;">
+        Subjects returned by the book database are matched against these keyword rules, top to bottom, to assign a category automatically. Edit, reorder by priority, or add your own.
+      </p>
+      <div id="ruleList"></div>
+      <button class="add-rule-btn" id="addRuleBtn">+ Add rule</button>
+    </div>
+
+    <div class="settings-section">
+      <h3>Data</h3>
+      <div style="display:flex; gap:10px;">
+        <button class="btn btn-ghost" id="clearAllBtn" style="color:var(--red); border-color:var(--hairline);">Clear all entries</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- SheetJS for in-browser .xlsx export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<!-- ZXing for barcode scanning via camera -->
+<script src="https://unpkg.com/@zxing/library@0.20.0/umd/index.min.js"></script>
+
+<script src="categories.js"></script>
+<script src="lookup.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
